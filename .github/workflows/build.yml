@@ -1,22 +1,30 @@
 name: Build APK
-on:
-  push:
-  workflow_dispatch:
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: unzip -o ManLinksproject.zip
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - name: Siapkan proyek
+        run: |
+          if [ ! -f settings.gradle ] && [ ! -f ManLinks/settings.gradle ]; then
+            Z=$(find . -name '*.zip' | head -n 1)
+            if [ -z "$Z" ]; then echo "::error::File ZIP atau proyek tidak ditemukan"; ls -la; exit 1; fi
+            unzip -o "$Z" -d _src
+          fi
+          S=$(find . -name settings.gradle | head -n 1)
+          if [ -z "$S" ]; then echo "::error::settings.gradle tidak ditemukan"; ls -R; exit 1; fi
+          echo "DIR=$(dirname "$S")" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: '8.7'
-      - run: gradle assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4
+          gradle-version: "8.9"
+      - name: Build
+        run: gradle -p "$DIR" assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v6
         with:
-          name: Browser-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: ManLinks-APK
+          path: ${{ env.DIR }}/app/build/outputs/apk/release/app-release.apk
